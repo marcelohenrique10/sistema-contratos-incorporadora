@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Contratos</title>
+  <link rel="icon" href="/img/marca.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/espelho">
+      <%# A logo é a identificação visível; o texto fica para leitor de tela %>
+      <img class="logo" src="/img/logo-clara.svg" alt="Incorporadora Exemplo" />
+      <h1>Sistema de Contratos</h1>
+      <p>Controle operacional e financeiro</p>
+    </a>
+
+    <%
+      // `ehAdmin` e `usuario` vêm de res.locals, definidos em exigirLogin.
+      const admin = typeof ehAdmin !== 'undefined' && ehAdmin;
+      const quem = typeof usuario !== 'undefined' ? usuario : null;
+    %>
+    <nav class="menu">
+      <% if (admin) { %><a href="/">Dashboard</a><% } %>
+      <a href="/espelho">Espelho</a>
+      <a href="/clientes">Clientes</a>
+      <a href="/contratos">Contratos</a>
+      <a href="/documentos">Documentos</a>
+      <a href="/empreendimentos">Empreendimentos</a>
+      <% if (admin) { %>
+        <a href="/financeiro">Financeiro</a>
+        <a href="/usuarios">Usuários</a>
+        <a href="/backup">Backup</a>
+      <% } %>
+      <a href="/documentos/enviar" class="btn-upload">+ Enviar documento</a>
+
+      <form action="/logout" method="POST" class="inline-form" style="display:inline;margin-left:8px;">
+        <% if (quem) { %>
+          <span style="color:#cbd5e1;font-size:13px;margin-right:8px;">
+            <%= quem.nome %><%= admin ? '' : ' · corretor' %>
+          </span>
+        <% } %>
+        <button type="submit" class="button secondary" style="font-size:13px;padding:6px 12px;">Sair</button>
+      </form>
+    </nav>
+  </header>
+
+  <main class="container">

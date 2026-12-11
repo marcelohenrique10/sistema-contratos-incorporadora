@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Entrar — Sistema de Contratos</title>
+  <link rel="icon" href="/img/marca.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="login-page">
+  <form class="login-card" action="/login" method="POST">
+    <img class="logo" src="/img/logo.svg" alt="Incorporadora Exemplo" />
+    <h1>Sistema de contratos</h1>
+    <p class="sub">Acesso restrito à equipe.</p>
+
+    <% if (erro) { %>
+      <div class="erro"><%= erro %></div>
+    <% } %>
+
+    <label for="login">Login</label>
+    <input type="text" id="login" name="login" value="<%= login %>"
+           autocomplete="username" autocapitalize="none" autocorrect="off"
+           spellcheck="false" inputmode="email"
+           <%= login ? '' : 'autofocus' %> required />
+
+    <label for="senha">Senha</label>
+    <input type="password" id="senha" name="senha" autocomplete="current-password"
+           <%= login ? 'autofocus' : '' %> required />
+
+    <input type="hidden" name="destino" value="<%= destino %>" />
+
+    <button type="submit" class="button">Entrar</button>
+  </form>
+</body>
+</html>

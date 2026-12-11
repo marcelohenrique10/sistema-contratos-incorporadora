@@ -1,0 +1,361 @@
+<%- include("partials/header") %>
+
+<%
+  // Documento que sai do formulário interno (os de encerramento não).
+  const doFormulario = (c) => formularioTipos.includes(String(c.nome || '').split(' - ')[0].trim());
+  const linkFormulario = (op, c) => `/operacoes/${op.clienteId}/${op.unidadeId || 'sem-unidade'}/emitir?contrato=${c.id}`;
+%>
+
+<div class="container">
+  <!-- Cabeçalho com o novo atalho geral para o Autentique -->
+  <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 24px;">
+    <div>
+      <h2 style="margin: 0;">Contratos</h2>
+      <p style="margin: 4px 0 0; color: #6b7280;">Geração e acompanhamento de operações contratuais.</p>
+    </div>
+    <!-- Botão de atalho rápido geral solicitado pelo Marcelo -->
+    <a href="https://app.autentique.com.br" target="_blank" class="button" style="background-color: #7c3aed; display: inline-flex; align-items: center; gap: 8px; font-weight: bold; text-decoration: none;">
+      Acessar Autentique
+    </a>
+  </div>
+
+  <% if (typeof anexado !== 'undefined' && anexado) { %>
+    <div style="background: #dcfce7; color: #15803d; padding: 12px; border-radius: 8px; margin-bottom: 20px;">
+      Documento anexado. O item deixou de aparecer como aguardando.
+    </div>
+  <% } %>
+
+  <% if (aviso) { %>
+    <div style="background: #dcfce7; color: #15803d; padding: 12px; border-radius: 8px; margin-bottom: 20px;">
+      <%= aviso %>
+    </div>
+  <% } %>
+
+  <% if (erro) { %>
+    <div style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 12px; border-radius: 8px; margin-bottom: 20px;">
+      <%= erro %>
+    </div>
+  <% } %>
+
+  <% if (criados > 0) { %>
+    <div style="background: #dcfce7; color: #15803d; padding: 12px; border-radius: 8px; margin-bottom: 20px;">
+      <%= criados %> <%= criados === 1 ? 'documento adicionado' : 'documentos adicionados' %> à operação.
+    </div>
+  <% } %>
+
+  <% if (repetidos) { %>
+    <div style="background: #fffbeb; color: #92400e; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px;">
+      Já existia nesta operação, então não foi criado de novo: <strong><%= repetidos %></strong>.
+    </div>
+  <% } %>
+
+  <!-- Formulário de Nova Operação -->
+  <div class="form-card">
+    <h3>Iniciar nova operação</h3>
+    <p style="color: #6b7280; font-size: 14px; margin-top: -10px; margin-bottom: 20px;">
+      Selecione o cliente, a unidade e quais documentos essa operação precisa.
+      Marcar de novo um documento que já existe para este cliente e unidade não duplica —
+      ele é acrescentado à operação que já está em andamento.
+    </p>
+    
+    <form method="POST" action="/contratos/iniciar">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Cliente</label>
+          <select name="clienteId" required>
+            <option value="">Selecione um cliente</option>
+            <% clientes.forEach(c => { %>
+              <option value="<%= c.id %>"><%= c.nome %></option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Empreendimento</label>
+          <select name="empreendimentoId" id="select-empreendimento" required>
+            <option value="">Selecione um empreendimento</option>
+            <% empreendimentos.forEach(e => { %>
+              <option value="<%= e.id %>"><%= e.nome %></option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Unidade</label>
+          <select name="unidadeId" id="select-unidade" required>
+            <option value="">Selecione primeiro o empreendimento</option>
+          </select>
+        </div>
+
+        <div class="form-group full">
+          <label>Documentos desta operação</label>
+          <p style="margin: 0 0 10px; font-size: 13px; color: #6b7280;">
+            Marque quantos precisar. Os conjuntos abaixo só marcam as caixas por você —
+            dá para ajustar depois de clicar.
+          </p>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
+            <% Object.entries(conjuntos).forEach(([chave, conj]) => { %>
+              <button type="button" class="button secondary conjunto"
+                      data-tipos="<%= JSON.stringify(conj.tipos) %>"
+                      style="font-size: 12px; padding: 5px 12px;">
+                <%= conj.nome %> (<%= conj.tipos.length %>)
+              </button>
+            <% }) %>
+            <button type="button" class="button secondary" id="limpar-tipos"
+                    style="font-size: 12px; padding: 5px 12px;">Limpar</button>
+          </div>
+
+          <div style="display: grid; gap: 8px;">
+            <% let separou = false; %>
+            <% catalogo.forEach((m, i) => { %>
+              <% if (m.origem === 'sistema' && !separou) { separou = true; %>
+                <%# Estes encerram a operação: são montados na hora, do cadastro
+                    e do financeiro, e não esperam formulário. %>
+                <p style="margin: 10px 0 2px; font-size: 12px; font-weight: 600; color: #92400e;
+                          text-transform: uppercase; letter-spacing: .04em;">
+                  Encerram a operação — emitidos sozinhos
+                </p>
+              <% } %>
+              <label for="tipo-<%= i %>"
+                     style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+                            border: 1px solid <%= m.origem === 'sistema' ? '#fcd9a4' : '#e5e7eb' %>;
+                            background: <%= m.origem === 'sistema' ? '#fffdf7' : 'transparent' %>;
+                            border-radius: 8px; cursor: pointer; font-weight: 400;">
+                <input type="checkbox" name="tipos" id="tipo-<%= i %>"
+                       class="tipo-doc<%= m.origem === 'sistema' ? ' tipo-encerramento' : '' %>"
+                       value="<%= m.tipo %>" style="margin-top: 3px; width: auto;" />
+                <span>
+                  <strong style="font-size: 14px;"><%= m.tipo %></strong>
+                  <span style="display: block; font-size: 12px; color: #6b7280; margin-top: 2px;"><%= m.resumo %></span>
+                </span>
+              </label>
+            <% }) %>
+          </div>
+        </div>
+
+        <div class="form-group full">
+          <label>Observações</label>
+          <input type="text" name="observacoes" placeholder="Ex: Negociação especial, correção de parcelas...">
+        </div>
+      </div>
+
+      <div class="actions" style="margin-top: 20px;">
+        <button type="submit" class="button">Criar contratos</button>
+        <button type="reset" class="button secondary">Cancelar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Operações em Andamento -->
+  <h3>Operações em andamento</h3>
+  <% if (operacoes.length === 0) { %>
+    <div class="empty-state">
+      Nenhuma operação registrada. Inicie um processo de venda acima.
+    </div>
+  <% } else { %>
+    <% operacoes.forEach((op, idx) => { %>
+      <div class="form-card" style="margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 12px; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <h4 style="margin: 0; font-size: 16px; color: #1f2937;">
+              Cliente: <span style="font-weight: normal; color: #4b5563;"><%= op.clienteNome %></span> | 
+              Unidade: <span style="font-weight: normal; color: #4b5563;"><%= op.unidadeNumero %></span> | 
+              Empreendimento: <span style="font-weight: normal; color: #4b5563;"><%= op.empreendimentoNome %></span>
+            </h4>
+            <p style="margin: 4px 0 0; font-size: 13px; color: #6b7280;">Início: <%= op.dataInicio %> | Categoria da Operação: <%= op.categoriaOperacao %></p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span class="op-status op-status-<%= op.statusGeral === 'Concluído' ? 'concluido' : 'andamento' %>">
+              <%= op.statusGeral %>
+            </span>
+            <span style="font-size: 13px; color: #475569; font-weight: bold;"><%= op.concluidos %> de <%= op.total %> prontos</span>
+
+            <%# Atalho para os dois de encerramento, sem reselecionar cliente e
+                unidade na ficha de cima. Vai para a MESMA rota da lista: dois
+                caminhos na tela, um só no código. %>
+            <% if (ehAdmin) { %>
+              <% [['Termo de Quitação de Obrigações', 'Termo de quitação', 'secondary',
+                    'Emitir o termo de quitação de ' + op.clienteNome + '? Ele declara ter recebido o valor integral. O quadro de pagamentos vem do Financeiro.'],
+                  ['Cancelamento do Termo de Adesão Preliminar', 'Distrato', 'danger',
+                    'Emitir o distrato de ' + op.clienteNome + '? Isto libera a unidade, desassocia o cliente e cancela as parcelas ainda previstas no Financeiro.']
+                 ].forEach(function (acao) { %>
+                <form method="POST" action="/contratos/iniciar" class="inline-form"
+                      onsubmit="return confirm('<%= acao[3].replace(/'/g, "\'") %>')">
+                  <input type="hidden" name="clienteId" value="<%= op.clienteId %>" />
+                  <input type="hidden" name="unidadeId" value="<%= op.unidadeId || '' %>" />
+                  <input type="hidden" name="tipos" value="<%= acao[0] %>" />
+                  <button type="submit" class="button <%= acao[2] %>"
+                          style="font-size: 12px; padding: 5px 10px;"><%= acao[1] %></button>
+                </form>
+              <% }) %>
+            <% } %>
+          </div>
+        </div>
+
+        <% if (op.aguardando > 0) { %>
+          <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; font-size: 13px; color: #78350f;">
+            <strong><%= op.aguardando %> <%= op.aguardando === 1 ? 'documento ainda aguarda' : 'documentos ainda aguardam' %> os dados do comprador.</strong> 
+            Há dois caminhos: clicar em <strong>Preencher</strong> e gerar aqui, ou anexar o documento já assinado.
+          </div>
+        <% } %>
+
+        <table style="box-shadow: none; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 8px;">
+          <thead>
+            <tr>
+              <th style="background: #f8fafc; font-size: 13px;">Documento</th>
+              <th style="background: #f8fafc; font-size: 13px;">Situação</th>
+              <th style="background: #f8fafc; font-size: 13px;">Arquivo</th>
+              <th style="background: #f8fafc; font-size: 13px; text-align: right;">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% op.contratos.forEach(c => { %>
+              <% 
+                const paleta = {
+                  amarelo: ['#fffbeb', '#92400e', '#fde68a'],
+                  azul: ['#eff6ff', '#1d4ed8', '#bfdbfe'],
+                  verde: ['#f0fdf4', '#166534', '#bbf7d0'],
+                  cinza: ['#f3f4f6', '#4b5563', '#e5e7eb']
+                };
+                const [bg, fg, bd] = paleta[c.statusCor] || paleta.cinza;
+              %>
+              <tr>
+                <td style="font-weight: 600; font-size: 14px; width: 35%;">
+                  <%= c.nome %>
+                  <% if (c.categoria) { %>
+                    <br><span style="font-size: 11px; color: #6b7280; font-weight: normal;"><%= c.categoria %></span>
+                  <% } %>
+                </td>
+                <td style="width: 25%;">
+                  <span style="background: <%= bg %>; color: <%= fg %>; border: 1px solid <%= bd %>; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; display: inline-block;">
+                    <%= c.statusLabel %>
+                  </span>
+                  <% if (c.statusExplica) { %>
+                    <p style="margin: 4px 0 0; font-size: 11px; color: #6b7280;"><%= c.statusExplica %></p>
+                  <% } %>
+                </td>
+                <td style="font-size: 13px; width: 20%;">
+                  <% if (c.documento && c.documento.disponivel) { %>
+                    <span style="color: #15803d; font-weight: bold;">✓ Disponível</span>
+                    <%# Quem gerou ou anexou, com o papel. Documento de antes de
+                        17/11/2026 não tem esse registro e fica com o texto antigo. %>
+                    <% if (c.documento.porNome) { %>
+                      <br><span style="font-size: 11px; color: #6b7280;">
+                        <%= c.documento.origem === 'enviado' ? 'anexado' : 'gerado' %> por
+                        <strong style="color: #374151;"><%= c.documento.porNome %></strong>
+                        (<%= c.documento.porPapel === 'admin' ? 'Admin' : 'Corretor' %>)
+                      </span>
+                    <% } else { %>
+                      <br><span style="font-size: 11px; color: #6b7280;"><%= c.documento.origem === 'enviado' ? 'enviado pela equipe' : 'gerado pelo sistema' %></span>
+                    <% } %>
+                  <% } else { %>
+                    <span style="color: #94a3b8;">—</span>
+                  <% } %>
+                </td>
+                <td style="width: 20%;">
+                  <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center;">
+                    <% if (c.documento && c.documento.disponivel) { %>
+                      <a href="/storage/<%= c.documento.caminho.replace(/^\/storage\//, '') %>" class="button" style="padding: 6px 12px; font-size: 12px;" target="_blank">Baixar</a>
+                      <% if (doFormulario(c)) { %>
+                        <a href="<%= linkFormulario(op, c) %>" class="button secondary" style="padding: 6px 12px; font-size: 12px;">Corrigir</a>
+                      <% } %>
+                      <!-- Botão de ação direta para o Autentique solicitado pelo Marcelo -->
+                      <a href="https://app.autentique.com.br" class="button secondary" style="padding: 6px 12px; font-size: 12px; background-color: #475569;" target="_blank">Enviar p/ Assinatura</a>
+                    <% } else if (c.status === 'pendente') { %>
+                      <%# O formulário agora é do sistema: já traz o cliente e a unidade
+                          preenchidos, e só pergunta o que é da negociação. %>
+                      <% if (doFormulario(c)) { %>
+                        <a href="<%= linkFormulario(op, c) %>" class="button" style="padding: 6px 12px; font-size: 12px;">Preencher</a>
+                      <% } %>
+                      <a href="/documentos/enviar?cliente=<%= op.clienteId %>&contrato=<%= c.id %>" class="button secondary" style="padding: 6px 12px; font-size: 12px;">Anexar</a>
+                    <% } else if (doFormulario(c)) { %>
+                      <a href="<%= linkFormulario(op, c) %>" class="button secondary" style="padding: 6px 12px; font-size: 12px;">Preencher</a>
+                    <% } %>
+                    <form method="POST" action="/contratos/<%= c.id %>/excluir" style="display: inline;" onsubmit="return confirm('Tem certeza que deseja excluir?')">
+                      <button type="submit" class="button danger" style="padding: 6px 12px; font-size: 12px;">Excluir</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% }) %>
+  <% } %>
+</div>
+
+<!-- Script dinâmico de carregamento das unidades -->
+<script>
+  const unidades = <%- JSON.stringify(unidades) %>;
+  const selectEmpreendimento = document.getElementById('select-empreendimento');
+  const selectUnidade = document.getElementById('select-unidade');
+
+  selectEmpreendimento.addEventListener('change', function() {
+    const empId = this.value;
+    selectUnidade.innerHTML = '<option value="">Selecione uma unidade</option>';
+    
+    if (!empId) {
+      selectUnidade.innerHTML = '<option value="">Selecione primeiro o empreendimento</option>';
+      return;
+    }
+
+    const filtradas = unidades.filter(u => u.empreendimentoId === empId);
+    
+    if (filtradas.length === 0) {
+      selectUnidade.innerHTML = '<option value="">Nenhuma unidade cadastrada</option>';
+      return;
+    }
+
+    filtradas.forEach(u => {
+      const opt = document.createElement('option');
+      opt.value = u.id;
+      opt.textContent = `Unidade ${u.numero} (${u.status === 'livre' ? 'Livre' : 'Ocupada/Negociação'})`;
+      selectUnidade.appendChild(opt);
+    });
+  });
+
+  // Os conjuntos só marcam as caixas: o que vale é o que está marcado na hora
+  // de enviar, então dá para usar um atalho e ajustar em seguida.
+  const caixasDeTipo = Array.from(document.querySelectorAll('.tipo-doc'));
+
+  document.querySelectorAll('.conjunto').forEach(function (botao) {
+    botao.addEventListener('click', function () {
+      const tipos = JSON.parse(this.dataset.tipos);
+      caixasDeTipo.forEach(function (caixa) {
+        caixa.checked = tipos.indexOf(caixa.value) !== -1;
+      });
+    });
+  });
+
+  document.getElementById('limpar-tipos').addEventListener('click', function () {
+    caixasDeTipo.forEach(function (caixa) { caixa.checked = false; });
+  });
+
+  // Encerramento não combina com documento de abertura, nem com outro
+  // encerramento. Em vez de deixar marcar e recusar no envio, a própria tela
+  // desmarca — fica claro na hora que são escolhas excludentes.
+  caixasDeTipo.forEach(function (caixa) {
+    caixa.addEventListener('change', function () {
+      if (!this.checked) return;
+      var ehEncerramento = this.classList.contains('tipo-encerramento');
+      caixasDeTipo.forEach(function (outra) {
+        if (outra === caixa) return;
+        var outraEhEncerramento = outra.classList.contains('tipo-encerramento');
+        if (ehEncerramento || outraEhEncerramento) outra.checked = false;
+      });
+    });
+  });
+
+  // O navegador não valida um grupo de checkboxes; sem isto o envio vazio só
+  // seria recusado no servidor, depois de recarregar a página.
+  document.querySelector('form[action="/contratos/iniciar"]').addEventListener('submit', function (evento) {
+    if (!caixasDeTipo.some(function (caixa) { return caixa.checked; })) {
+      evento.preventDefault();
+      alert('Marque ao menos um documento para esta operação.');
+    }
+  });
+</script>
+
+<%- include("partials/footer") %>

@@ -1,0 +1,23 @@
+node_modules/
+.env
+
+# Documentos gerados em execução — não pertencem ao repositório
+storage/
+
+# Cópias de segurança automáticas: dados de cliente, nunca no git
+backups/
+
+# Bancos e arquivos criados pelos testes
+testes/*.db
+testes/*.db.lock
+testes/*-storage/
+
+# trava do Word quando um modelo está aberto
+~$*
+
+# Dados de desenvolvimento local (o imobiliaria.db do projeto é a semente de produção)
+dados-local/
+
+# Banco local criado na primeira subida (dados de exemplo)
+imobiliaria.db
+imobiliaria.db.lock/
